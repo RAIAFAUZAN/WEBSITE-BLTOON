@@ -1,0 +1,819 @@
+<?php
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    session_start();
+}
+
+require_once __DIR__ . '/includes/db.php';
+require_once __DIR__ . '/author/_common.php';
+
+author_ensure_manga_table($mysqli);
+author_ensure_chapter_table($mysqli);
+author_ensure_comment_table($mysqli);
+
+function manga_cover_src(?string $coverUrl): string
+{
+    $coverUrl = trim((string)$coverUrl);
+    if ($coverUrl === '') {
+        return 'https://placehold.co/420x580/jpg?text=No+Cover';
+    }
+
+    if (
+        preg_match('#^(https?:)?//#i', $coverUrl) ||
+        strpos($coverUrl, 'data:') === 0 ||
+        strpos($coverUrl, '/') === 0
+    ) {
+        return $coverUrl;
+    }
+
+    return ltrim($coverUrl, '/');
+}
+
+function manga_fmt_datetime(?string $raw): string
+{
+    $text = trim((string)$raw);
+    if ($text === '') {
+        return '-';
+    }
+
+    $ts = strtotime($text);
+    if ($ts === false) {
+        return $text;
+    }
+
+    return date('d M Y, H:i', $ts);
+}
+
+$mangaId = (int)($_GET['id'] ?? 0);
+if ($mangaId <= 0) {
+    http_response_code(404);
+    echo 'Manga tidak ditemukan';
+    exit;
+}
+
+$currentUser = $_SESSION['user'] ?? null;
+$isLoggedIn = !empty($currentUser);
+$viewerId = (int)($currentUser['id'] ?? 0);
+$viewerRole = (string)($currentUser['role'] ?? 'guest');
+$viewerName = trim((string)($currentUser['user_name'] ?? 'Guest'));
+
+$commentErr = '';
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'comment') {
+    if (!$isLoggedIn) {
+        $commentErr = 'Silakan login untuk menulis komentar.';
+    } else {
+        $commentText = trim((string)($_POST['comment_text'] ?? ''));
+        if ($commentText === '' || strlen($commentText) < 2) {
+            $commentErr = 'Komentar minimal 2 karakter.';
+        } else {
+            $now = date('Y-m-d H:i:s');
+            $stmtAddComment = $mysqli->prepare('INSERT INTO manga_comments (manga_id, user_id, user_name, comment_text, parent_id, status, created_at) VALUES (?, ?, ?, ?, NULL, "visible", ?)');
+            $stmtAddComment->bind_param('iisss', $mangaId, $viewerId, $viewerName, $commentText, $now);
+            $stmtAddComment->execute();
+
+            header('Location: manga.php?id=' . $mangaId . '#comments');
+            exit;
+        }
+    }
+}
+
+if ($viewerRole === 'admin') {
+    $stmtManga = $mysqli->prepare('SELECT m.id,m.author_id,m.title,m.alternative_title,m.genre,m.cover_url,m.synopsis,m.status,m.views_count,m.created_at,m.updated_at,u.user_name AS author_name FROM mangas m LEFT JOIN users u ON u.id=m.author_id WHERE m.id=? LIMIT 1');
+    $stmtManga->bind_param('i', $mangaId);
+} elseif ($viewerRole === 'author') {
+    $stmtManga = $mysqli->prepare('SELECT m.id,m.author_id,m.title,m.alternative_title,m.genre,m.cover_url,m.synopsis,m.status,m.views_count,m.created_at,m.updated_at,u.user_name AS author_name FROM mangas m LEFT JOIN users u ON u.id=m.author_id WHERE m.id=? AND (m.status="released" OR m.author_id=?) LIMIT 1');
+    $stmtManga->bind_param('ii', $mangaId, $viewerId);
+} else {
+    $stmtManga = $mysqli->prepare('SELECT m.id,m.author_id,m.title,m.alternative_title,m.genre,m.cover_url,m.synopsis,m.status,m.views_count,m.created_at,m.updated_at,u.user_name AS author_name FROM mangas m LEFT JOIN users u ON u.id=m.author_id WHERE m.id=? AND m.status="released" LIMIT 1');
+    $stmtManga->bind_param('i', $mangaId);
+}
+
+$stmtManga->execute();
+$manga = $stmtManga->get_result()->fetch_assoc();
+
+if (!$manga) {
+    http_response_code(404);
+    echo 'Manga tidak ditemukan atau belum dirilis.';
+    exit;
+}
+
+$stmtView = $mysqli->prepare('UPDATE mangas SET views_count = views_count + 1, updated_at = updated_at WHERE id=?');
+$stmtView->bind_param('i', $mangaId);
+$stmtView->execute();
+$manga['views_count'] = (int)($manga['views_count'] ?? 0) + 1;
+
+$chapters = [];
+$stmtCh = $mysqli->prepare('SELECT id, chapter_number, chapter_title, published_at, views_count FROM manga_chapters WHERE manga_id=? ORDER BY published_at DESC, id DESC');
+$stmtCh->bind_param('i', $mangaId);
+$stmtCh->execute();
+$resCh = $stmtCh->get_result();
+while ($row = $resCh->fetch_assoc()) {
+    $chapters[] = $row;
+}
+
+$comments = [];
+$stmtComment = $mysqli->prepare('SELECT id,user_name,comment_text,created_at FROM manga_comments WHERE manga_id=? AND status="visible" ORDER BY created_at DESC, id DESC LIMIT 100');
+$stmtComment->bind_param('i', $mangaId);
+$stmtComment->execute();
+$resComment = $stmtComment->get_result();
+while ($row = $resComment->fetch_assoc()) {
+    $comments[] = $row;
+}
+
+$genres = array_values(array_filter(array_map('trim', explode(',', (string)($manga['genre'] ?? '')))));
+$summary = trim((string)($manga['synopsis'] ?? ''));
+if ($summary === '') {
+    $summary = 'Sinopsis belum diisi oleh author.';
+}
+$coverSrc = manga_cover_src((string)($manga['cover_url'] ?? ''));
+
+$chapterCount = count($chapters);
+$latestChapter = $chapterCount > 0 ? $chapters[0] : null;
+$statusRaw = strtolower((string)($manga['status'] ?? ''));
+$statusLabel = $statusRaw === '' ? 'Unknown' : ucfirst($statusRaw);
+$statusClass = 'is-unknown';
+if ($statusRaw === 'released') {
+    $statusClass = 'is-released';
+} elseif ($statusRaw === 'draft') {
+    $statusClass = 'is-draft';
+} elseif ($statusRaw === 'ongoing') {
+    $statusClass = 'is-ongoing';
+}
+
+$initials = 'U';
+if ($isLoggedIn) {
+    $parts = preg_split('/\s+/', $viewerName);
+    $buf = '';
+    if (is_array($parts)) {
+        foreach ($parts as $part) {
+            if ($part !== '' && strlen($buf) < 2) {
+                $buf .= strtoupper(substr($part, 0, 1));
+            }
+        }
+    }
+    if ($buf !== '') {
+        $initials = $buf;
+    }
+}
+?>
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title><?php echo htmlspecialchars((string)$manga['title']); ?> - KomikKu</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="style.css?v=20260310-manga-detail-2" />
+    <style>
+      .k-app.manga-page {
+        min-height: 100vh;
+        background:
+          radial-gradient(1400px 520px at -15% -22%, #dcffee 0%, transparent 58%),
+          radial-gradient(1200px 500px at 118% -18%, #ebf4ff 0%, transparent 56%),
+          #f5f7fb;
+      }
+      .k-app.manga-page .site-header {
+        background: rgba(255, 255, 255, 0.86);
+        backdrop-filter: blur(8px);
+      }
+
+      .manga-detail-wrap {
+        max-width: 1280px;
+        margin: 0 auto;
+        padding: 24px 16px 46px;
+      }
+      .manga-detail-main {
+        display: grid;
+        grid-template-columns: 286px minmax(0, 1fr) 280px;
+        gap: 18px;
+        align-items: start;
+      }
+
+      .manga-cover-box,
+      .manga-info-card,
+      .manga-side-card,
+      .manga-section-card,
+      .detail-footer {
+        border: 1px solid #dde4ee;
+        border-radius: 18px;
+        background: #fff;
+        box-shadow: 0 10px 24px rgba(17, 24, 39, 0.05);
+      }
+
+      .manga-cover-box {
+        position: sticky;
+        top: 88px;
+        overflow: hidden;
+      }
+      .cover-art-wrap {
+        position: relative;
+        border-bottom: 1px solid #e7edf4;
+      }
+      .cover-art-wrap::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 40%;
+        background: linear-gradient(180deg, rgba(3, 7, 18, 0), rgba(3, 7, 18, 0.22));
+        pointer-events: none;
+      }
+      .cover-art-wrap img {
+        width: 100%;
+        aspect-ratio: 3 / 4;
+        object-fit: cover;
+        display: block;
+      }
+      .manga-cover-actions {
+        padding: 12px;
+        display: grid;
+        gap: 9px;
+      }
+      .action-btn {
+        width: 100%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        text-decoration: none;
+        border-radius: 12px;
+        border: 1px solid transparent;
+        padding: 10px 12px;
+        font-weight: 800;
+        font-size: 14px;
+        letter-spacing: 0.02em;
+        transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+      }
+      .action-btn:hover {
+        transform: translateY(-1px);
+        filter: brightness(0.98);
+      }
+      .action-btn-solid {
+        background: #0f172a;
+        border-color: #0f172a;
+        color: #fff;
+      }
+      .action-btn-accent {
+        background: #00d883;
+        border-color: #00d883;
+        color: #082014;
+      }
+      .action-btn-ghost {
+        background: #f8fafc;
+        border-color: #dfe6ef;
+        color: #122033;
+      }
+      .action-btn-muted {
+        background: #eef3f7;
+        border-color: #e0e7ef;
+        color: #6b7280;
+        cursor: not-allowed;
+      }
+
+      .manga-info-card {
+        padding: 18px 20px;
+      }
+      .manga-title-row {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .manga-title {
+        margin: 0;
+        font-size: clamp(34px, 4.1vw, 56px);
+        line-height: 1.02;
+        letter-spacing: -0.025em;
+        font-weight: 900;
+      }
+      .status-pill {
+        flex: none;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 800;
+        padding: 7px 12px;
+        border: 1px solid transparent;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+      }
+      .status-pill.is-released {
+        background: #dcfce7;
+        color: #166534;
+        border-color: #86efac;
+      }
+      .status-pill.is-draft {
+        background: #fef3c7;
+        color: #92400e;
+        border-color: #fcd34d;
+      }
+      .status-pill.is-ongoing {
+        background: #dbeafe;
+        color: #1e3a8a;
+        border-color: #93c5fd;
+      }
+      .status-pill.is-unknown {
+        background: #f1f5f9;
+        color: #334155;
+        border-color: #cbd5e1;
+      }
+      .manga-alt {
+        margin: 8px 0 14px;
+        color: #586274;
+        font-size: 18px;
+      }
+      .stat-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 14px;
+      }
+      .stat-chip {
+        border-radius: 999px;
+        border: 1px solid #d9e3ef;
+        background: #f8fbff;
+        color: #243247;
+        font-size: 13px;
+        font-weight: 700;
+        padding: 6px 10px;
+      }
+      .stat-chip strong {
+        margin-right: 6px;
+        color: #4b5563;
+        font-weight: 800;
+      }
+
+      .manga-meta-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px 18px;
+        margin: 0 0 14px;
+      }
+      .meta-item {
+        border-bottom: 1px dashed #e6edf5;
+        padding-bottom: 8px;
+      }
+      .meta-item dt {
+        font-size: 13px;
+        color: #6b7280;
+        font-weight: 700;
+        margin-bottom: 2px;
+      }
+      .meta-item dd {
+        margin: 0;
+        color: #101827;
+        font-size: 18px;
+        font-weight: 700;
+        line-height: 1.3;
+      }
+
+      .manga-tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .manga-tags .manga-tag {
+        position: static;
+        top: auto;
+        right: auto;
+        display: inline-flex;
+        align-items: center;
+        background: #eef6ff;
+        border: 1px solid #d8e8ff;
+        color: #1d4ed8;
+        border-radius: 999px;
+        padding: 6px 10px;
+        font-size: 13px;
+        font-weight: 700;
+      }
+
+      .manga-side-card {
+        padding: 14px;
+      }
+      .side-title {
+        margin: 0 0 10px;
+        font-weight: 900;
+        letter-spacing: 0.03em;
+      }
+      .side-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .side-list .genre-pill {
+        border-radius: 999px;
+        border: 1px solid #dae3ee;
+        background: #f8fafc;
+        color: #182230;
+        font-size: 13px;
+        font-weight: 700;
+        padding: 6px 10px;
+        line-height: 1.2;
+      }
+
+      .manga-section-card {
+        margin-top: 18px;
+        padding: 16px;
+      }
+      .section-title {
+        margin: 0 0 10px;
+        font-size: 30px;
+        line-height: 1.08;
+        font-weight: 900;
+      }
+
+      .summary-text {
+        color: #263245;
+        line-height: 1.8;
+      }
+      .summary-text.is-collapsed {
+        max-height: 164px;
+        overflow: hidden;
+        position: relative;
+      }
+      .summary-text.is-collapsed::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 62px;
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0), #fff);
+      }
+      .summary-toggle {
+        margin-top: 10px;
+        border: 0;
+        background: transparent;
+        color: #ff5a1f;
+        font-weight: 900;
+        letter-spacing: 0.03em;
+      }
+
+      .chapter-table {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+        overflow: hidden;
+        border: 1px solid #dfe7f0;
+        border-radius: 14px;
+      }
+      .chapter-table th,
+      .chapter-table td {
+        padding: 12px 14px;
+        border-bottom: 1px solid #e8eef5;
+      }
+      .chapter-table tbody tr:last-child td {
+        border-bottom: 0;
+      }
+      .chapter-table th {
+        color: #334155;
+        font-size: 13px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        background: #f8fafc;
+      }
+      .chapter-table tbody tr:hover {
+        background: #f9fbff;
+      }
+      .chapter-row-link {
+        color: #0f172a;
+        text-decoration: none;
+        font-weight: 700;
+      }
+      .chapter-row-link:hover {
+        color: #0ea66f;
+      }
+
+      .comment-form textarea {
+        min-height: 96px;
+        border-radius: 12px;
+        border: 1px solid #d8e2ee;
+      }
+      .comment-form textarea:focus {
+        border-color: #00d883;
+        box-shadow: 0 0 0 0.2rem rgba(0, 216, 131, 0.15);
+      }
+      .comment-submit {
+        border-radius: 10px;
+        border: 0;
+        padding: 9px 14px;
+        background: #101827;
+        color: #fff;
+        font-weight: 800;
+      }
+      .comment-item {
+        border-top: 1px solid #e9eff5;
+        padding-top: 14px;
+        margin-top: 14px;
+      }
+      .comment-head {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .comment-avatar {
+        width: 34px;
+        height: 34px;
+        border-radius: 999px;
+        background: #e8f0fb;
+        border: 1px solid #d4e3f7;
+        color: #1e40af;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 800;
+      }
+      .comment-name {
+        font-weight: 800;
+      }
+      .comment-time {
+        color: #6b7280;
+        font-size: 13px;
+        margin-left: 4px;
+      }
+      .comment-text {
+        color: #253142;
+        margin-top: 8px;
+        margin-left: 44px;
+        white-space: pre-wrap;
+      }
+
+      .detail-footer {
+        margin-top: 22px;
+        padding: 16px;
+        background:
+          radial-gradient(900px 260px at -8% -22%, rgba(255, 255, 255, 0.16), transparent 56%),
+          #0ea5a3;
+        color: #f7fffd;
+      }
+      .detail-footer p {
+        margin: 0;
+        line-height: 1.75;
+      }
+
+      .manga-cover-box,
+      .manga-info-card,
+      .manga-side-card,
+      .manga-section-card,
+      .detail-footer {
+        animation: riseIn 0.34s ease both;
+      }
+      @keyframes riseIn {
+        from {
+          opacity: 0;
+          transform: translateY(8px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      @media (max-width: 1140px) {
+        .manga-detail-main {
+          grid-template-columns: 260px minmax(0, 1fr);
+        }
+        .manga-side-card {
+          grid-column: 1 / -1;
+        }
+        .manga-side-card .side-list {
+          gap: 10px;
+        }
+      }
+      @media (max-width: 860px) {
+        .manga-detail-main {
+          grid-template-columns: 1fr;
+        }
+        .manga-cover-box {
+          position: static;
+        }
+        .cover-art-wrap img {
+          max-height: 450px;
+          width: 100%;
+          object-position: top center;
+        }
+        .manga-title {
+          font-size: clamp(32px, 10vw, 46px);
+        }
+        .manga-meta-grid {
+          grid-template-columns: 1fr;
+        }
+        .section-title {
+          font-size: 26px;
+        }
+        .comment-text {
+          margin-left: 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="k-app manga-page">
+      <header class="site-header">
+        <div class="container header-inner">
+          <div class="brand"><span class="logo">KomikKu</span></div>
+          <nav class="main-nav">
+            <a href="home.html">Original</a>
+            <a href="kategori.html">Kategori</a>
+            <a href="populer.html">Populer</a>
+            <a href="kanvas.html">Kanvas</a>
+          </nav>
+          <div class="header-actions">
+            <?php if (!$isLoggedIn): ?>
+              <a class="btn btn-outline" href="auth/register.php">Daftar</a>
+              <a class="btn btn-solid" href="auth/login.php">Masuk</a>
+            <?php else: ?>
+              <?php if ($viewerRole === 'author'): ?>
+                <a class="btn btn-outline" href="author/">Dashboard Author</a>
+              <?php elseif ($viewerRole === 'admin'): ?>
+                <a class="btn btn-outline" href="admin/">Dashboard Admin</a>
+              <?php endif; ?>
+              <a class="profile-icon" href="auth/profile.php" title="Profil"><span><?php echo htmlspecialchars($initials); ?></span></a>
+            <?php endif; ?>
+          </div>
+        </div>
+      </header>
+
+      <main class="manga-detail-wrap">
+        <section class="manga-detail-main">
+          <aside class="manga-cover-box">
+            <div class="cover-art-wrap">
+              <img src="<?php echo htmlspecialchars($coverSrc); ?>" alt="<?php echo htmlspecialchars((string)$manga['title']); ?>" />
+            </div>
+            <div class="manga-cover-actions">
+              <a class="action-btn action-btn-solid" href="#chapter-list">CHAPTER LIST</a>
+              <?php if ($chapterCount > 0): ?>
+                <a class="action-btn action-btn-accent" href="#chapter-list">START READING</a>
+                <a class="action-btn action-btn-ghost" href="#chapter-list">NEWEST: CHAPTER <?php echo htmlspecialchars((string)$latestChapter['chapter_number']); ?></a>
+              <?php else: ?>
+                <button class="action-btn action-btn-muted" type="button" disabled>BELUM ADA CHAPTER</button>
+              <?php endif; ?>
+            </div>
+          </aside>
+
+          <article class="manga-info-card">
+            <div class="manga-title-row">
+              <h1 class="manga-title"><?php echo htmlspecialchars((string)$manga['title']); ?></h1>
+              <span class="status-pill <?php echo htmlspecialchars($statusClass); ?>"><?php echo htmlspecialchars($statusLabel); ?></span>
+            </div>
+            <?php if (!empty($manga['alternative_title'])): ?>
+              <div class="manga-alt">Alternative: <?php echo htmlspecialchars((string)$manga['alternative_title']); ?></div>
+            <?php endif; ?>
+
+            <div class="stat-chips">
+              <span class="stat-chip"><strong>View</strong><?php echo number_format((int)($manga['views_count'] ?? 0)); ?></span>
+              <span class="stat-chip"><strong>Chapter</strong><?php echo $chapterCount; ?></span>
+              <span class="stat-chip"><strong>Updated</strong><?php echo htmlspecialchars(manga_fmt_datetime((string)$manga['updated_at'])); ?></span>
+            </div>
+
+            <dl class="manga-meta-grid">
+              <div class="meta-item">
+                <dt>Author(s)</dt>
+                <dd><?php echo htmlspecialchars((string)($manga['author_name'] ?? 'Unknown')); ?></dd>
+              </div>
+              <div class="meta-item">
+                <dt>Status</dt>
+                <dd><?php echo htmlspecialchars($statusLabel); ?></dd>
+              </div>
+              <div class="meta-item">
+                <dt>Last updated</dt>
+                <dd><?php echo htmlspecialchars(manga_fmt_datetime((string)$manga['updated_at'])); ?></dd>
+              </div>
+              <div class="meta-item">
+                <dt>Published at</dt>
+                <dd><?php echo htmlspecialchars(manga_fmt_datetime((string)$manga['created_at'])); ?></dd>
+              </div>
+            </dl>
+
+            <div class="manga-tags">
+              <?php if ($genres): ?>
+                <?php foreach ($genres as $g): ?>
+                  <span class="manga-tag"><?php echo htmlspecialchars($g); ?></span>
+                <?php endforeach; ?>
+              <?php else: ?>
+                <span class="manga-tag">General</span>
+              <?php endif; ?>
+            </div>
+          </article>
+
+          <aside class="manga-side-card">
+            <h3 class="side-title">GENRES</h3>
+            <div class="side-list">
+              <?php foreach ($genres as $g): ?>
+                <span class="genre-pill"><?php echo htmlspecialchars($g); ?></span>
+              <?php endforeach; ?>
+              <?php if (!$genres): ?>
+                <span class="genre-pill">General</span>
+              <?php endif; ?>
+            </div>
+          </aside>
+        </section>
+
+        <section class="manga-section-card" id="summarySection">
+          <h2 class="section-title">Summary</h2>
+          <div id="summaryText" class="summary-text is-collapsed"><?php echo nl2br(htmlspecialchars($summary)); ?></div>
+          <button id="summaryToggle" class="summary-toggle" type="button">SHOW MORE</button>
+        </section>
+
+        <section class="manga-section-card" id="chapter-list">
+          <h2 class="section-title">Chapter List</h2>
+          <div class="table-responsive">
+            <table class="chapter-table">
+              <thead>
+                <tr>
+                  <th>Chapter</th>
+                  <th>View</th>
+                  <th>Uploaded</th>
+                </tr>
+              </thead>
+              <tbody>
+                <?php if (!$chapters): ?>
+                  <tr>
+                    <td colspan="3" class="text-muted">Belum ada chapter yang dirilis author.</td>
+                  </tr>
+                <?php endif; ?>
+                <?php foreach ($chapters as $ch): ?>
+                  <tr>
+                    <td>
+                      <a class="chapter-row-link" href="#">
+                        Chapter <?php echo htmlspecialchars((string)$ch['chapter_number']); ?> - <?php echo htmlspecialchars((string)$ch['chapter_title']); ?>
+                      </a>
+                    </td>
+                    <td><?php echo number_format((int)($ch['views_count'] ?? 0)); ?></td>
+                    <td><?php echo htmlspecialchars(manga_fmt_datetime((string)$ch['published_at'])); ?></td>
+                  </tr>
+                <?php endforeach; ?>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="manga-section-card" id="comments">
+          <div class="d-flex align-items-center justify-content-between mb-2">
+            <h2 class="section-title m-0" style="font-size: 30px">Comments</h2>
+            <div class="text-muted small"><?php echo count($comments); ?> comments</div>
+          </div>
+
+          <?php if ($commentErr !== ''): ?>
+            <div class="alert alert-danger"><?php echo htmlspecialchars($commentErr); ?></div>
+          <?php endif; ?>
+
+          <?php if ($isLoggedIn): ?>
+            <form method="post" class="comment-form mb-3">
+              <input type="hidden" name="action" value="comment" />
+              <textarea name="comment_text" class="form-control" placeholder="Join the discussion..." required></textarea>
+              <button class="comment-submit mt-2" type="submit">Kirim Komentar</button>
+            </form>
+          <?php else: ?>
+            <div class="alert alert-light border">Log in to join the conversation. <a href="auth/login.php">Login</a></div>
+          <?php endif; ?>
+
+          <?php if (!$comments): ?>
+            <div class="text-muted">Belum ada komentar.</div>
+          <?php endif; ?>
+
+          <?php foreach ($comments as $cm): ?>
+            <article class="comment-item">
+              <div class="comment-head">
+                <span class="comment-avatar"><?php echo htmlspecialchars(strtoupper(substr((string)$cm['user_name'], 0, 1))); ?></span>
+                <div>
+                  <span class="comment-name"><?php echo htmlspecialchars((string)$cm['user_name']); ?></span>
+                  <span class="comment-time"><?php echo htmlspecialchars(manga_fmt_datetime((string)$cm['created_at'])); ?></span>
+                </div>
+              </div>
+              <div class="comment-text"><?php echo htmlspecialchars((string)$cm['comment_text']); ?></div>
+            </article>
+          <?php endforeach; ?>
+        </section>
+
+        <footer class="detail-footer">
+          <p>
+            Privacy Policy - Terms Conditions<br />
+            Halaman detail manga ini menampilkan data yang diisi author: judul, genre, sinopsis, cover, dan daftar chapter.
+            Komentar ditulis oleh user yang login.
+          </p>
+        </footer>
+      </main>
+    </div>
+
+    <script>
+      (function () {
+        var summaryText = document.getElementById("summaryText");
+        var summaryToggle = document.getElementById("summaryToggle");
+        if (!summaryText || !summaryToggle) {
+          return;
+        }
+        summaryToggle.addEventListener("click", function () {
+          var collapsed = summaryText.classList.contains("is-collapsed");
+          if (collapsed) {
+            summaryText.classList.remove("is-collapsed");
+            summaryToggle.textContent = "SHOW LESS";
+          } else {
+            summaryText.classList.add("is-collapsed");
+            summaryToggle.textContent = "SHOW MORE";
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>

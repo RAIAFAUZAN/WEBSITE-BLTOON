@@ -1,0 +1,10 @@
+{
+  "name": "bltoon/website-pkl",
+  "description": "BLToon website PKL with legacy PHP pages and Laravel framework bridge.",
+  "type": "project",
+  "license": "proprietary",
+  "require": {
+    "google/apiclient": "^2.19",
+    "laravel/framework": "^12.0"
+  }
+}

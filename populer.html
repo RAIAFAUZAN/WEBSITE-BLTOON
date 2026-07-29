@@ -1,0 +1,606 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <title>BLToon - Populer</title>
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+      crossorigin="anonymous"
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="style.css?v=20260330-route-refined-1" />
+    <script src="scripts/ui_motion.js?v=20260511-backfix-1" defer></script>
+    <script src="scripts/i18n.js?v=20260518-stable-2" defer></script>
+  </head>
+  <body>
+    <div class="k-app popular-refined">
+      <header class="site-header">
+        <div class="container header-inner">
+          <div class="brand">
+            <a class="logo" href="index.html">BLToon</a>
+          </div>
+          <nav class="main-nav">
+            <a href="home.html" id="navOriginal">Original</a>
+            <a href="kategori.html">Kategori</a>
+            <a class="active" href="populer.html">Populer</a>
+            <a href="kanvas.html">Kanvas</a>
+          </nav>
+          <div class="header-actions">
+            <a class="btn btn-outline" href="auth/register.php" id="btnRegister"
+              >Daftar</a
+            >
+            <a class="btn btn-solid" href="auth/login.php" id="btnLogin"
+              >Masuk</a
+            >
+            <a
+              class="profile-icon"
+              href="auth/profile.php"
+              id="profileIcon"
+              title="Profil"
+              style="display: none"
+            >
+              <img
+                id="profileAvatar"
+                class="profile-avatar d-none"
+                alt="Avatar profil"
+                width="36"
+                height="36"
+                decoding="async"
+                style="
+                  width: 36px;
+                  height: 36px;
+                  min-width: 36px;
+                  min-height: 36px;
+                  max-width: 36px;
+                  max-height: 36px;
+                  border-radius: 999px;
+                  object-fit: cover;
+                  object-position: center top;
+                  display: block;
+                "
+              />
+              <span id="profileInitials">U</span>
+            </a>
+          </div>
+        </div>
+      </header>
+
+      <main class="popular-main">
+        <section class="page-hero popular-hero">
+          <div class="container page-hero-shell">
+            <div class="page-hero-copy">
+              <span class="page-hero-badge">Populer BLToon</span>
+              <h1>Lihat judul yang sedang paling ramai dibaca sekarang.</h1>
+              <p>
+                Dari judul viral sampai rilisan yang lagi meledak, halaman ini
+                dibuat untuk mempercepat kamu menemukan manga yang sedang naik.
+              </p>
+              <div class="page-hero-actions">
+                <a class="btn btn-solid" href="#popularRack">Lihat Ranking</a>
+                <a class="btn btn-ghost" href="kategori.html">Cari per Genre</a>
+              </div>
+            </div>
+            <div class="page-hero-side">
+              <article class="page-highlight-card">
+                <span>Judul panas</span>
+                <strong
+                  >Ranking populer langsung terasa seperti etalase
+                  utama.</strong
+                >
+                <p>
+                  Cocok buat mulai baca cepat tanpa harus bingung memilih dari
+                  terlalu banyak judul sekaligus.
+                </p>
+              </article>
+              <div class="page-stat-grid">
+                <article class="page-stat-card">
+                  <strong>Trending cepat</strong>
+                  <span
+                    >Judul yang ramai dibaca tampil duluan di bagian
+                    depan.</span
+                  >
+                </article>
+                <article class="page-stat-card">
+                  <strong>Filter genre</strong>
+                  <span>Pilih genre lalu ranking langsung ikut berubah.</span>
+                </article>
+                <article class="page-stat-card">
+                  <strong>Langsung baca</strong>
+                  <span
+                    >Klik card manga untuk masuk ke detail dan chapter.</span
+                  >
+                </article>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="section popular-stream-section" id="popularRack">
+          <div class="container page-section-shell popular-stream-shell">
+            <div class="page-section-head">
+              <div>
+                <span class="page-section-kicker">Ranking</span>
+                <h2>Judul yang lagi meledak</h2>
+              </div>
+              <p>
+                Pindah antar tab atau genre untuk melihat mana judul yang paling
+                ramai dibaca saat ini.
+              </p>
+            </div>
+
+            <div class="tabs-line">
+              <a class="tab" href="#">Trending</a>
+              <a class="tab active" href="#">Populer</a>
+              <a class="tab" href="home.html">Original</a>
+              <a class="tab" href="kanvas.html">Kanvas</a>
+            </div>
+            <div class="chips category-bar">
+              <button
+                class="chip active"
+                type="button"
+                data-genre-key="__all__"
+              >
+                Semua
+              </button>
+            </div>
+
+            <div class="cards scroller">
+              <article class="card">
+                <span class="rank">1</span>
+                <img
+                  src="https://placehold.co/400x560/jpg"
+                  alt="Good Bad Fortune"
+                />
+                <h3>GOOD/BAD FORTUNE</h3>
+                <span class="genre">Drama</span>
+                <span class="meta">14JT</span>
+              </article>
+              <article class="card">
+                <span class="rank">2</span>
+                <img src="https://placehold.co/400x560/jpg" alt="Change Me" />
+                <h3>Change Me</h3>
+                <span class="genre">Drama</span>
+                <span class="meta">2,7JT</span>
+              </article>
+              <article class="card">
+                <span class="rank">3</span>
+                <img src="https://placehold.co/400x560/jpg" alt="Privately" />
+                <h3>Privately</h3>
+                <span class="genre">Drama</span>
+                <span class="meta">893.023</span>
+              </article>
+              <article class="card">
+                <span class="rank">4</span>
+                <img src="https://placehold.co/400x560/jpg" alt="Two Moons" />
+                <h3>DARK MOON: TWO MOONS</h3>
+                <span class="genre">Drama</span>
+                <span class="meta">44.238</span>
+              </article>
+              <article class="card">
+                <span class="rank">5</span>
+                <img src="https://placehold.co/400x560/jpg" alt="Reborn Rich" />
+                <h3>Reborn Rich</h3>
+                <span class="genre">Drama</span>
+                <span class="meta">1,8JT</span>
+              </article>
+              <article class="card">
+                <span class="rank">6</span>
+                <img src="https://placehold.co/400x560/jpg" alt="The Editors" />
+                <h3>The Editors</h3>
+                <span class="genre">Drama</span>
+                <span class="meta">1,3JT</span>
+              </article>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer class="site-footer">
+        <div class="container footer-socials">
+          <a href="#" class="social" aria-label="Facebook">FB</a>
+          <a href="#" class="social" aria-label="Instagram">IG</a>
+          <a href="#" class="social" aria-label="LINE">LN</a>
+          <a href="#" class="social" aria-label="YouTube">YT</a>
+        </div>
+        <div class="container footer-links">
+          <div class="links">
+            <a href="#">Saran &amp; Masukan</a>
+            <a href="#">Bantuan</a>
+            <a href="#">Syarat Penggunaan</a>
+            <a href="#">Privasi</a>
+            <a href="#">Info Iklan</a>
+          </div>
+          <div class="lang">
+            <select class="lang-select" aria-label="Pilih Bahasa">
+              <option value="id" selected>Indonesia</option>
+              <option value="en">English</option>
+            </select>
+          </div>
+        </div>
+        <div class="container footer-brand-wrap">
+          <a class="footer-brand logo-badge" href="index.html">BLToon</a>
+          <div class="copyright">&copy; 2026 BLToon</div>
+        </div>
+      </footer>
+    </div>
+    <script>
+      (function () {
+        function tuneAvatarImage(img) {
+          if (!img) {
+            return;
+          }
+          img.style.objectFit = "cover";
+          img.style.objectPosition = "center center";
+          img.style.background = "transparent";
+          img.style.transform = "none";
+          img.style.transformOrigin = "center center";
+        }
+
+        function coverSource(raw) {
+          if (!raw) {
+            return "https://placehold.co/400x560/jpg?text=No+Cover";
+          }
+          if (
+            /^(https?:)?\/\//i.test(raw) ||
+            raw.indexOf("data:") === 0 ||
+            raw.charAt(0) === "/"
+          ) {
+            return raw;
+          }
+          return raw;
+        }
+
+        function normalizeGenreKey(value) {
+          return String(value || "")
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, " ")
+            .trim();
+        }
+
+        function extractGenres(rawGenre) {
+          var source = String(rawGenre || "").trim();
+          if (!source) {
+            return [];
+          }
+
+          source = source
+            .replace(/\band\b/gi, ",")
+            .replace(/[\/:;|]+/g, ",")
+            .replace(/\s*&\s*/g, ",");
+
+          var parts = source.split(",");
+          var list = [];
+          var seen = {};
+
+          for (var i = 0; i < parts.length; i++) {
+            var label = String(parts[i] || "")
+              .replace(/\s+/g, " ")
+              .trim();
+            if (!label) {
+              continue;
+            }
+
+            var key = normalizeGenreKey(label);
+            if (!key || seen[key]) {
+              continue;
+            }
+            seen[key] = true;
+            list.push({ key: key, label: label });
+          }
+
+          return list;
+        }
+
+        function collectGenreStats(items) {
+          var map = {};
+          var keys = [];
+
+          for (var i = 0; i < items.length; i++) {
+            var genres = extractGenres(items[i] && items[i].genre);
+            for (var j = 0; j < genres.length; j++) {
+              var entry = genres[j];
+              if (!map[entry.key]) {
+                map[entry.key] = {
+                  key: entry.key,
+                  label: entry.label,
+                  count: 0,
+                };
+                keys.push(entry.key);
+              }
+              map[entry.key].count += 1;
+            }
+          }
+
+          var list = [];
+          for (var k = 0; k < keys.length; k++) {
+            list.push(map[keys[k]]);
+          }
+
+          list.sort(function (a, b) {
+            if (b.count !== a.count) {
+              return b.count - a.count;
+            }
+            if (a.label < b.label) {
+              return -1;
+            }
+            if (a.label > b.label) {
+              return 1;
+            }
+            return 0;
+          });
+
+          return list;
+        }
+
+        function mangaHasGenre(item, genreKey) {
+          if (!genreKey || genreKey === "__all__") {
+            return true;
+          }
+
+          var genres = extractGenres(item && item.genre);
+          for (var i = 0; i < genres.length; i++) {
+            if (genres[i].key === genreKey) {
+              return true;
+            }
+          }
+          return false;
+        }
+
+        function getCardSlots() {
+          var cards = Array.prototype.slice.call(
+            document.querySelectorAll(".card"),
+          );
+          var slots = [];
+
+          for (var i = 0; i < cards.length; i++) {
+            var card = cards[i];
+            var slot = card;
+            if (card.closest) {
+              var col = card.closest(".col-6, .col-md-4, .col-lg-3, .col-xl-2");
+              if (col) {
+                slot = col;
+              }
+            }
+            slots.push({ card: card, slot: slot });
+          }
+
+          return slots;
+        }
+
+        function bindCardNavigation(card, mangaId) {
+          card.dataset.mangaId = String(mangaId || "");
+          card.style.cursor = "pointer";
+          card.setAttribute("role", "link");
+          card.tabIndex = 0;
+
+          card.onclick = function () {
+            var id = this.dataset.mangaId || "";
+            if (id) {
+              window.location.href = "manga.php?id=" + encodeURIComponent(id);
+            }
+          };
+
+          card.onkeydown = function (e) {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              var id = this.dataset.mangaId || "";
+              if (id) {
+                window.location.href = "manga.php?id=" + encodeURIComponent(id);
+              }
+            }
+          };
+        }
+
+        function fillCard(card, item, index) {
+          if (!card || !item) {
+            return;
+          }
+
+          var img = card.querySelector("img");
+          if (img) {
+            img.src = coverSource(item.coverUrl);
+            img.alt = item.title || img.alt || "Cover Manga";
+          }
+
+          var title = card.querySelector("h3");
+          if (title) {
+            title.textContent = item.title || "Judul belum diisi";
+          }
+
+          var genre = card.querySelector(".genre");
+          if (genre) {
+            genre.textContent = item.genre || "Genre belum diisi";
+          }
+
+          var rank = card.querySelector(".rank");
+          if (rank) {
+            rank.textContent = String(index + 1);
+          }
+
+          var meta = card.querySelector(".meta");
+          if (meta && item.viewsCount != null) {
+            var views = Number(item.viewsCount || 0);
+            if (views > 0) {
+              meta.textContent = views.toLocaleString("id-ID");
+            }
+          }
+
+          bindCardNavigation(card, item.id);
+        }
+
+        function setupGenreBar(items, onChange) {
+          var bar = document.querySelector(".chips.category-bar");
+          if (!bar) {
+            return;
+          }
+
+          var stats = collectGenreStats(items);
+          bar.innerHTML = "";
+
+          function appendChip(label, key, active) {
+            var btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "chip" + (active ? " active" : "");
+            btn.setAttribute("data-genre-key", key);
+            btn.textContent = label;
+            bar.appendChild(btn);
+          }
+
+          appendChip("Semua", "__all__", true);
+          for (var i = 0; i < stats.length; i++) {
+            appendChip(stats[i].label, stats[i].key, false);
+          }
+
+          bar.addEventListener("click", function (e) {
+            var target = e.target;
+            if (!target || !target.matches(".chip[data-genre-key]")) {
+              return;
+            }
+
+            var chips = bar.querySelectorAll(".chip[data-genre-key]");
+            for (var i = 0; i < chips.length; i++) {
+              chips[i].classList.remove("active");
+            }
+            target.classList.add("active");
+
+            var key = target.getAttribute("data-genre-key") || "__all__";
+            onChange(key);
+          });
+        }
+
+        function applyReleasedMangaCards() {
+          fetch("api/released_mangas.php", { credentials: "same-origin" })
+            .then((r) => (r.ok ? r.json() : Promise.reject()))
+            .then((payload) => {
+              if (
+                !payload ||
+                !Array.isArray(payload.items) ||
+                !payload.items.length
+              ) {
+                return;
+              }
+
+              var items = [];
+              for (var i = 0; i < payload.items.length; i++) {
+                var item = payload.items[i];
+                if (item && item.id) {
+                  items.push(item);
+                }
+              }
+
+              if (!items.length) {
+                return;
+              }
+
+              var slots = getCardSlots();
+              if (!slots.length) {
+                return;
+              }
+
+              var countEl = document.querySelector(".result-bar .count");
+
+              function renderByGenre(genreKey) {
+                var filtered = [];
+                for (var i = 0; i < items.length; i++) {
+                  if (mangaHasGenre(items[i], genreKey)) {
+                    filtered.push(items[i]);
+                  }
+                }
+
+                if (countEl) {
+                  countEl.textContent = filtered.length + " serial";
+                }
+
+                for (var j = 0; j < slots.length; j++) {
+                  var slot = slots[j];
+                  var item = filtered[j];
+
+                  if (item) {
+                    slot.slot.style.display = "";
+                    fillCard(slot.card, item, j);
+                  } else {
+                    slot.slot.style.display = "none";
+                  }
+                }
+              }
+
+              setupGenreBar(items, renderByGenre);
+              renderByGenre("__all__");
+            })
+            .catch(() => {});
+        }
+        applyReleasedMangaCards();
+        fetch("auth/status.php", { credentials: "same-origin" })
+          .then((r) => r.json())
+          .then((data) => {
+            if (data && data.loggedIn) {
+              var b1 = document.getElementById("btnRegister");
+              var b2 = document.getElementById("btnLogin");
+              var p = document.getElementById("profileIcon");
+              var init = document.getElementById("profileInitials");
+              var avatar = document.getElementById("profileAvatar");
+              var orig = document.getElementById("navOriginal");
+              if (b1) b1.style.display = "none";
+              if (b2) b2.style.display = "none";
+              if (p) p.style.display = "inline-flex";
+              if (orig) orig.href = "home.html";
+              if (init && data.user && data.user.user_name) {
+                var s = data.user.user_name.trim();
+                var initials = s
+                  .split(" ")
+                  .slice(0, 2)
+                  .map((x) => x.charAt(0))
+                  .join("")
+                  .toUpperCase();
+                init.textContent = initials || "U";
+              }
+              if (avatar && data.user) {
+                var rawAvatar = (data.user.avatar_url || "").trim();
+                if (rawAvatar) {
+                  avatar.onload = function () {
+                    tuneAvatarImage(avatar);
+                  };
+                  avatar.onerror = function () {
+                    avatar.classList.add("d-none");
+                    avatar.removeAttribute("src");
+                    if (init) {
+                      init.classList.remove("d-none");
+                      init.style.display = "";
+                    }
+                  };
+                  avatar.src = rawAvatar;
+                  if (avatar.complete) {
+                    tuneAvatarImage(avatar);
+                  }
+                  avatar.classList.remove("d-none");
+                  if (init) {
+                    init.classList.add("d-none");
+                    init.style.display = "none";
+                  }
+                } else {
+                  avatar.removeAttribute("src");
+                  avatar.classList.add("d-none");
+                  if (init) {
+                    init.classList.remove("d-none");
+                    init.style.display = "";
+                  }
+                }
+              }
+            }
+          })
+          .catch(() => {});
+      })();
+    </script>
+    <script
+      src="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/js/bootstrap.bundle.min.js"
+      crossorigin="anonymous"
+    ></script>
+  </body>
+</html>
+
